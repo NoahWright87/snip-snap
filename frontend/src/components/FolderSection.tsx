@@ -1,57 +1,67 @@
-import { Card, CardGrid, Pill, Text, ToggleIcon } from "@noahwright/design";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { Folder, Video } from "../api";
+import { plural } from "../format";
 
 interface FolderSectionProps {
   folder: Folder;
   videos: Video[];
-  children: (video: Video) => React.ReactNode;
+  totalInFolder: number;
+  children: (video: Video) => ReactNode;
   onRemove: () => void;
 }
 
-export default function FolderSection({ folder, videos, children, onRemove }: FolderSectionProps) {
+export default function FolderSection({ folder, videos, totalInFolder, children, onRemove }: FolderSectionProps) {
   const [expanded, setExpanded] = useState(true);
+  const todo = videos.filter((v) => v.status !== "exported").length;
 
   return (
-    <Card
-      style={{ marginBottom: "1rem" }}
-      title={
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <ToggleIcon preset="arrow" isToggled={expanded} onChange={setExpanded} size="sm" />
-          <span style={{ fontWeight: 600, flex: 1, minWidth: 0, overflowWrap: "break-word" }}>
-            {folder.path}
-          </span>
-          <Pill>
-            {videos.length} video{videos.length === 1 ? "" : "s"}
-          </Pill>
+    <section style={{ borderTop: "1px solid var(--border)", paddingTop: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <button
+          className="btn btn-sm"
+          style={{ border: "none", padding: "0 4px" }}
+          aria-expanded={expanded}
+          aria-label={expanded ? "Collapse folder" : "Expand folder"}
+          onClick={() => setExpanded((e) => !e)}
+        >
+          {expanded ? "▾" : "▸"}
+        </button>
+        <h2 style={{ fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" }}>{folder.path}</h2>
+        <span className="muted" style={{ fontSize: 13 }}>
+          {plural(totalInFolder, "video")}
+          {totalInFolder > 0 && (todo === 0 && videos.length > 0 ? " · all exported" : ` · ${todo} to do`)}
+        </span>
+        <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
           <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove();
-            }}
-            aria-label={`Remove ${folder.path} from library`}
-            title="Remove folder from library (files and edits are left alone)"
-            style={{
-              border: "none",
-              background: "transparent",
-              cursor: "pointer",
-              fontSize: "1rem",
-              color: "var(--danger, #dc2626)",
-              padding: "0.15rem 0.4rem",
-            }}
+            className="btn btn-sm btn-ai"
+            disabled
+            title="Coming soon: auto-edit every video in this folder using what the app has learned from your past edits"
           >
-            ✕
+            Batch auto-edit… <span className="soon">soon</span>
           </button>
+          <button className="btn btn-sm" onClick={onRemove}>
+            Remove from library…
+          </button>
+        </span>
+      </div>
+
+      {expanded && (
+        <div style={{ marginTop: 14 }}>
+          {videos.length === 0 ? (
+            <p className="muted">{totalInFolder === 0 ? "No videos in this folder yet." : "No videos match."}</p>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+                gap: 16,
+              }}
+            >
+              {videos.map(children)}
+            </div>
+          )}
         </div>
-      }
-    >
-      {expanded &&
-        (videos.length === 0 ? (
-          <Text tone="muted">No videos in this folder yet.</Text>
-        ) : (
-          <CardGrid minCardWidth="240px">{videos.map(children)}</CardGrid>
-        ))}
-    </Card>
+      )}
+    </section>
   );
 }

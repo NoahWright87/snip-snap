@@ -1,230 +1,208 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Segment } from "../api";
+import { formatDuration } from "../format";
 
 interface TimelineProps {
   duration: number;
   currentTime: number;
   segments: Segment[];
-  selectedSegmentId: string | null;
-  onSelectSegment: (segmentId: string) => void;
+  activeSegmentId: string | null;
+  zoom: number;
+  playing: boolean;
   onSeek: (time: number) => void;
-  onSnip: () => void;
+  onToggleCut: (segment: Segment) => void;
   onRemoveBoundary: (time: number) => void;
 }
 
-const KEEP_COLOR = "var(--secondary-background, #dbe2ea)";
-const CUT_COLOR = "var(--danger, #dc2626)";
-const HANDLE_SIZE = 16;
-const TRACK_HEIGHT = 40;
-const BOUNDARY_HIT_WIDTH = 14;
+const TRACK_HEIGHT = 64;
+const LANE_HEIGHT = 22;
+const RULER_HEIGHT = 20;
+const HATCH = "repeating-linear-gradient(45deg, #2a2e35 0 6px, #1c1f24 6px 12px)";
+const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 
 export default function Timeline({
   duration,
   currentTime,
   segments,
-  selectedSegmentId,
-  onSelectSegment,
+  activeSegmentId,
+  zoom,
+  playing,
   onSeek,
-  onSnip,
+  onToggleCut,
   onRemoveBoundary,
 }: TimelineProps) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const dragging = useRef(false);
-  const [hoveredBoundary, setHoveredBoundary] = useState<string | null>(null);
-  const [armedBoundary, setArmedBoundary] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const timeFromClientX = useCallback(
-    (clientX: number): number => {
-      const track = trackRef.current;
-      if (!track || duration <= 0) return 0;
-      const rect = track.getBoundingClientRect();
-      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-      return ratio * duration;
+    (clientX: number) => {
+      const el = contentRef.current;
+      if (!el || duration <= 0) return 0;
+      const rect = el.getBoundingClientRect();
+      return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * duration;
     },
     [duration],
   );
 
+  // Press anywhere on the ruler or track to seek; drag to scrub.
   const handlePointerDown = useCallback(
     (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
       e.preventDefault();
-      dragging.current = true;
       onSeek(timeFromClientX(e.clientX));
-
-      function handleMove(ev: PointerEvent) {
-        if (!dragging.current) return;
-        onSeek(timeFromClientX(ev.clientX));
-      }
-      function handleUp() {
-        dragging.current = false;
-        window.removeEventListener("pointermove", handleMove);
-        window.removeEventListener("pointerup", handleUp);
-      }
-      window.addEventListener("pointermove", handleMove);
-      window.addEventListener("pointerup", handleUp);
+      const move = (ev: PointerEvent) => onSeek(timeFromClientX(ev.clientX));
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
     },
     [onSeek, timeFromClientX],
   );
 
+  // When zoomed in, keep the playhead in view while playing or stepping.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller || zoom <= 1 || duration <= 0) return;
+    const x = (currentTime / duration) * scroller.scrollWidth;
+    const margin = scroller.clientWidth * 0.1;
+    if (x < scroller.scrollLeft + margin || x > scroller.scrollLeft + scroller.clientWidth - margin) {
+      scroller.scrollLeft = x - (playing ? margin : scroller.clientWidth / 2);
+    }
+  }, [currentTime, duration, zoom, playing]);
+
+  const ticks = useMemo(() => {
+    if (duration <= 0) return [];
+    const width = (scrollRef.current?.clientWidth ?? 1000) * zoom;
+    const target = (duration / width) * 90; // ~90px between labels
+    const step = TICK_STEPS.find((s) => s >= target) ?? 3600;
+    const out: number[] = [];
+    for (let t = 0; t <= duration; t += step) out.push(t);
+    return out;
+  }, [duration, zoom]);
+
   const pct = (t: number) => (duration > 0 ? `${(t / duration) * 100}%` : "0%");
-  const boundaries = segments.slice(0, -1);
 
   return (
-    <div style={{ position: "relative", paddingTop: HANDLE_SIZE + 4, paddingBottom: 36 }}>
-      <div
-        ref={trackRef}
-        style={{
-          position: "relative",
-          height: TRACK_HEIGHT,
-          borderRadius: 6,
-          background: KEEP_COLOR,
-          overflow: "hidden",
-        }}
-      >
-        {segments.map((seg) => (
-          <div
-            key={seg.id}
-            onClick={() => {
-              setArmedBoundary(null);
-              onSelectSegment(seg.id);
-            }}
-            title={seg.tags.length ? seg.tags.join(", ") : undefined}
-            style={{
-              position: "absolute",
-              left: pct(seg.start_time),
-              width: pct(seg.end_time - seg.start_time),
-              top: 0,
-              bottom: 0,
-              background: seg.decision === "cut" ? CUT_COLOR : KEEP_COLOR,
-              opacity: seg.decision === "cut" ? 0.85 : 1,
-              cursor: "pointer",
-              boxSizing: "border-box",
-              border: seg.id === selectedSegmentId ? "2px solid var(--primary, #2563eb)" : "none",
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Split boundaries live outside the (overflow: hidden) track so their
-          "click again to remove" tooltip isn't clipped. Needed even when
-          adjacent segments share a color, since that's the only visual cue
-          a split happened there. */}
-      {boundaries.map((seg) => {
-        const isHot = hoveredBoundary === seg.id || armedBoundary === seg.id;
-        return (
-          <div
-            key={`boundary-${seg.id}`}
-            onMouseEnter={() => setHoveredBoundary(seg.id)}
-            onMouseLeave={() => setHoveredBoundary((h) => (h === seg.id ? null : h))}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (armedBoundary === seg.id) {
-                onRemoveBoundary(seg.end_time);
-                setArmedBoundary(null);
-              } else {
-                setArmedBoundary(seg.id);
-              }
-            }}
-            style={{
-              position: "absolute",
-              left: pct(seg.end_time),
-              top: HANDLE_SIZE + 4,
-              height: TRACK_HEIGHT,
-              width: BOUNDARY_HIT_WIDTH,
-              transform: "translateX(-50%)",
-              cursor: "pointer",
-              zIndex: 2,
-            }}
-          >
-            <div
+    <div ref={scrollRef} style={{ overflowX: "auto", overflowY: "hidden", paddingBottom: 4 }}>
+      <div ref={contentRef} style={{ position: "relative", width: `${zoom * 100}%`, minWidth: "100%" }}>
+        {/* Ruler */}
+        <div
+          onPointerDown={handlePointerDown}
+          style={{ position: "relative", height: RULER_HEIGHT, cursor: "pointer", touchAction: "none" }}
+        >
+          {ticks.map((t) => (
+            <span
+              key={t}
+              className="mono"
               style={{
                 position: "absolute",
-                left: "50%",
+                left: pct(t),
                 top: 0,
-                bottom: 0,
-                width: 0,
-                borderLeft: `2px ${isHot ? "solid" : "dashed"} ${isHot ? "#eab308" : "rgba(0,0,0,0.4)"}`,
-                boxShadow: isHot ? "0 0 0 3px rgba(234,179,8,0.35)" : "none",
+                fontSize: 11,
+                color: "var(--text-muted)",
+                paddingLeft: 3,
+                borderLeft: "1px solid var(--border-strong)",
+                height: 14,
+                lineHeight: "14px",
+                whiteSpace: "nowrap",
               }}
-            />
-            {armedBoundary === seg.id && (
+            >
+              {formatDuration(t)}
+            </span>
+          ))}
+        </div>
+
+        {/* AI suggestion lane: placeholder until the suggestion pipeline exists. */}
+        <div
+          style={{
+            position: "relative",
+            height: LANE_HEIGHT,
+            marginBottom: 4,
+            borderRadius: 4,
+            background: "var(--ai-soft)",
+            border: "1px dashed rgba(251,146,60,.35)",
+          }}
+          title="Coming soon: suggested snips and cuts, learned from your past edits"
+        >
+          <span style={{ position: "sticky", left: 6, top: 3, fontSize: 11, color: "var(--ai)", paddingLeft: 6, lineHeight: `${LANE_HEIGHT - 2}px` }}>
+            Suggestions: coming soon
+          </span>
+        </div>
+
+        {/* Clip track */}
+        <div
+          onPointerDown={handlePointerDown}
+          style={{ position: "relative", height: TRACK_HEIGHT, cursor: "pointer", touchAction: "none" }}
+        >
+          {segments.map((seg) => {
+            const cut = seg.decision === "cut";
+            const active = seg.id === activeSegmentId;
+            return (
               <div
+                key={seg.id}
+                onDoubleClick={() => onToggleCut(seg)}
+                title={`${cut ? "Cut" : "Kept"}${seg.tags.length ? ` · ${seg.tags.join(", ")}` : ""} (double-click to ${cut ? "keep" : "cut"})`}
                 style={{
                   position: "absolute",
-                  bottom: "100%",
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  marginBottom: 4,
-                  padding: "0.25rem 0.5rem",
-                  background: "#111",
-                  color: "#fff",
-                  fontSize: "0.75rem",
-                  borderRadius: 4,
-                  whiteSpace: "nowrap",
+                  left: pct(seg.start_time),
+                  width: pct(seg.end_time - seg.start_time),
+                  top: 0,
+                  bottom: 0,
+                  padding: "0 1px",
                 }}
               >
-                click again to remove
+                <div
+                  style={{
+                    height: "100%",
+                    borderRadius: 4,
+                    background: cut ? HATCH : active ? "var(--kept-selected)" : "var(--kept)",
+                    border: cut ? "1px dashed #4b525c" : "none",
+                    outline: active ? "2px solid var(--accent)" : "none",
+                    outlineOffset: 1,
+                    overflow: "hidden",
+                    fontSize: 11,
+                    padding: "4px 6px",
+                    color: cut ? "var(--text-muted)" : "rgba(255,255,255,.85)",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {seg.tags.join(", ")}
+                </div>
               </div>
-            )}
-          </div>
-        );
-      })}
+            );
+          })}
 
-      {/* Playhead: line through the track plus a draggable handle above it. */}
-      <div
-        style={{
-          position: "absolute",
-          left: pct(currentTime),
-          top: HANDLE_SIZE + 4,
-          height: TRACK_HEIGHT,
-          width: 2,
-          background: "var(--foreground, #111)",
-          pointerEvents: "none",
-        }}
-      />
-      <div
-        onPointerDown={handlePointerDown}
-        role="slider"
-        aria-label="Playhead"
-        aria-valuemin={0}
-        aria-valuemax={duration}
-        aria-valuenow={currentTime}
-        style={{
-          position: "absolute",
-          left: pct(currentTime),
-          top: 0,
-          width: HANDLE_SIZE,
-          height: HANDLE_SIZE,
-          transform: "translateX(-50%)",
-          borderRadius: 4,
-          background: "var(--foreground, #111)",
-          cursor: "grab",
-          touchAction: "none",
-        }}
-      />
+          {/* Split points: click to merge the clips back together (undo restores). */}
+          {segments.slice(0, -1).map((seg) => (
+            <button
+              key={`split-${seg.id}`}
+              aria-label={`Remove split at ${formatDuration(seg.end_time)}`}
+              title="Click to remove this split"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => onRemoveBoundary(seg.end_time)}
+              className="split-handle"
+              style={{ left: pct(seg.end_time) }}
+            />
+          ))}
 
-      <button
-        type="button"
-        onClick={onSnip}
-        title="Snip here"
-        aria-label="Snip at current position"
-        style={{
-          position: "absolute",
-          left: pct(currentTime),
-          top: HANDLE_SIZE + 4 + TRACK_HEIGHT + 4,
-          transform: "translateX(-50%)",
-          width: 28,
-          height: 28,
-          borderRadius: "50%",
-          border: "1px solid #ccc",
-          background: "#fff",
-          cursor: "pointer",
-          fontSize: "0.9rem",
-          lineHeight: 1,
-          padding: 0,
-        }}
-      >
-        ✂️
-      </button>
+          {/* Playhead */}
+          <div
+            style={{
+              position: "absolute",
+              left: pct(currentTime),
+              top: -(LANE_HEIGHT + 10),
+              bottom: -4,
+              width: 2,
+              marginLeft: -1,
+              background: "#fff",
+              pointerEvents: "none",
+              boxShadow: "0 0 4px rgba(0,0,0,.6)",
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -25,6 +25,7 @@ def test_create_and_list_segments(client, tmp_path):
 
     video = client.get(f"/api/videos/{video_id}").json()
     assert video["segment_count"] == 1
+    assert video["kept_duration"] == 0  # the only segment is a cut
     assert video["status"] == "in_progress"
 
 

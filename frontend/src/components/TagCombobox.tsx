@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 
-// Not in @noahwright/design yet (its Select only wraps a native fixed-option
-// <select>) - built here first against real usage, tracked for upstreaming
-// in snip-snap#1 / design#15.
+// Free-text tag input with suggestions from tags already used elsewhere.
 interface TagComboboxProps {
   existingTags: string[];
   excludeTags: string[];
@@ -50,13 +48,9 @@ export default function TagCombobox({ existingTags, excludeTags, onAdd }: TagCom
             setOpen(false);
           }
         }}
-        style={{
-          padding: "0.4rem 0.6rem",
-          borderRadius: 6,
-          border: "1px solid #ccc",
-          width: "100%",
-          boxSizing: "border-box",
-        }}
+        className="input"
+        aria-label="Add tag"
+        style={{ width: "100%" }}
       />
       {open && suggestions.length > 0 && (
         <ul
@@ -68,10 +62,10 @@ export default function TagCombobox({ existingTags, excludeTags, onAdd }: TagCom
             margin: "2px 0 0",
             padding: "0.25rem 0",
             listStyle: "none",
-            background: "#fff",
-            border: "1px solid #ccc",
+            background: "var(--bg-raised)",
+            border: "1px solid var(--border-strong)",
             borderRadius: 6,
-            boxShadow: "0 4px 10px rgba(0,0,0,0.15)",
+            boxShadow: "0 8px 20px rgba(0,0,0,0.4)",
             zIndex: 10,
             maxHeight: 160,
             overflowY: "auto",
@@ -84,6 +78,7 @@ export default function TagCombobox({ existingTags, excludeTags, onAdd }: TagCom
                 e.preventDefault();
                 commit(tag);
               }}
+              className="combo-option"
               style={{ padding: "0.4rem 0.6rem", cursor: "pointer" }}
             >
               {tag}
