@@ -27,6 +27,7 @@ export interface Video {
   paired_video_id: string | null;
   created_at: string;
   segment_count: number;
+  kept_duration: number;
   status: VideoStatus;
 }
 

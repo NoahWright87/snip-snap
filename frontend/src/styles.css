@@ -1,0 +1,144 @@
+:root {
+  --bg: #14161a;
+  --bg-raised: #1c1f24;
+  --bg-sunken: #101215;
+  --bg-hover: #262a31;
+  --border: #2a2e35;
+  --border-strong: #3a3f47;
+  --text: #e6e8eb;
+  --text-dim: #cfd4da;
+  --text-muted: #9aa3ae;
+
+  /* Purple = primary / kept footage. Orange = snipping and AI suggestions. */
+  --primary: #7c3aed;
+  --primary-hover: #8b5cf6;
+  --primary-soft: #a78bfa;
+  --kept: #7c3aed;
+  --kept-selected: #9f67ff;
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --accent-ink: #1a1200;
+  --ai: #fb923c;
+  --ai-soft: rgba(251, 146, 60, 0.12);
+  --danger: #ef4444;
+  --success: #22c55e;
+
+  --radius: 6px;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  color-scheme: dark;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+a { color: var(--primary-soft); }
+a:hover { color: #c4b5fd; }
+h1, h2, h3 { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary-soft); outline-offset: 2px; }
+
+.mono { font-family: var(--mono); }
+.muted { color: var(--text-muted); }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 12px;
+  border-radius: var(--radius); border: 1px solid var(--border-strong);
+  background: transparent; color: var(--text-dim);
+  cursor: pointer; white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: var(--bg-hover); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-sm { height: 30px; padding: 0 10px; font-size: 13px; }
+.btn-icon { width: 40px; padding: 0; border: none; background: #22262c; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-accent { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn-accent:hover:not(:disabled) { background: var(--accent-hover); }
+.btn-ai { border-color: var(--ai); color: var(--ai); border-style: dashed; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
+.btn-link { border: none; background: none; padding: 0; height: auto; color: var(--primary-soft); text-decoration: underline; }
+.btn-link:hover:not(:disabled) { background: none; color: #c4b5fd; }
+
+.segmented { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
+.segmented button { height: 34px; padding: 0 12px; border: none; background: transparent; color: var(--text-dim); cursor: pointer; }
+.segmented button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
+
+/* ---------- inputs ---------- */
+.input, .select {
+  height: 36px; padding: 0 10px;
+  background: var(--bg-sunken); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+}
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-muted); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 999px; background: var(--border); font-size: 13px;
+}
+.pill button { border: none; background: none; color: var(--text-muted); cursor: pointer; padding: 0 0 0 2px; }
+.pill button:hover { color: var(--text); }
+
+.kbd {
+  display: inline-block; min-width: 20px; padding: 1px 6px; text-align: center;
+  border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px;
+  font-family: var(--mono); font-size: 12px; color: var(--text-dim);
+}
+
+/* AI placeholder: dashed orange box. */
+.ai-box {
+  border: 1px dashed var(--ai); border-radius: 8px; background: var(--ai-soft);
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.ai-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ai); }
+.soon { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--ai-soft); color: var(--ai); }
+
+/* ---------- app chrome ---------- */
+.topbar {
+  height: 56px; flex: none; display: flex; align-items: center; gap: 12px;
+  padding: 0 20px; border-bottom: 1px solid var(--border); background: var(--bg);
+}
+.page { height: 100%; display: flex; flex-direction: column; }
+
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.6);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.modal {
+  width: min(560px, 100%); max-height: 100%; overflow: auto;
+  background: var(--bg-raised); border: 1px solid var(--border); border-radius: 12px;
+  padding: 22px 24px; display: flex; flex-direction: column; gap: 16px;
+}
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  min-width: 280px; max-width: 460px; padding: 10px 12px; border-radius: 8px;
+  background: var(--bg-raised); border: 1px solid var(--border-strong);
+  display: flex; gap: 10px; align-items: flex-start; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  overflow-wrap: anywhere;
+}
+.toast-error { border-color: var(--danger); }
+.toast-success { border-color: var(--success); }
+.toast > div { flex: 1; }
+.toast > button { border: none; background: none; color: var(--text-muted); cursor: pointer; }
+.video-card:hover{border-color:var(--border-strong)!important;background:var(--bg-hover)!important}
+
+/* Split point on the timeline: a thin dashed line that lights up on hover. */
+.split-handle {
+  position: absolute; top: -4px; bottom: -4px; width: 14px; margin-left: -7px;
+  border: none; background: none; padding: 0; cursor: pointer; z-index: 2;
+}
+.split-handle::after {
+  content: ""; position: absolute; left: 6px; top: 4px; bottom: 4px;
+  border-left: 2px dashed rgba(255, 255, 255, 0.55);
+}
+.split-handle:hover::after, .split-handle:focus-visible::after {
+  border-left: 2px solid var(--accent); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35);
+}
+.combo-option:hover{background:var(--bg-hover)}

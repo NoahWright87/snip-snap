@@ -16,6 +16,7 @@ class VideoOut(BaseModel):
     paired_video_id: Optional[str]
     created_at: str
     segment_count: int
+    kept_duration: float
     status: str
 
 

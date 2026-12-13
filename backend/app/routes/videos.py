@@ -21,6 +21,9 @@ def _video_out(video_id: str, folder: Path, video: dict) -> VideoOut:
     src = folder / video["filename"]
     exported_path = folder / "edited" / f"{src.stem}_edited{src.suffix}"
     segment_count = len(video["segments"])
+    kept_duration = sum(
+        s["end_time"] - s["start_time"] for s in video["segments"] if s["decision"] == "keep"
+    )
     if exported_path.exists():
         status = "exported"
     elif segment_count > 0:
@@ -37,6 +40,7 @@ def _video_out(video_id: str, folder: Path, video: dict) -> VideoOut:
         paired_video_id=video.get("paired_video_id"),
         created_at=video["created_at"],
         segment_count=segment_count,
+        kept_duration=kept_duration,
         status=status,
     )
 
